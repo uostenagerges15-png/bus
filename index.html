@@ -53,7 +53,7 @@ const nextDays=[...Array(8).keys()].map(i=>{const d=new Date();d.setDate(d.getDa
 const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const $=i=>document.getElementById(i), all=q=>document.querySelectorAll(q), app=$('app');
 const opts=(a,sel)=>a.map((x,i)=>`<option value="${i}" ${i==sel?'selected':''}>${x}</option>`).join('');
-const fail=e=>toast({full:'الرحلة كومبليت، مفيش كراسي فاضية',closed:'الحجز لسه مفتحش أو ميعاده خلص',dup:'إنت حاجز الرحلة دي قبل كده',days:'اختار يوم على الأقل',free:'فيه كراسي فاضية، احجزي عادي'}[e.message]||'حصلت مشكلة، راجع البيانات والنت وجرب تاني');
+const fail=e=>toast({full:'الرحلة كومبليت، مفيش كراسي فاضية',closed:'الحجز لسه مفتحش أو ميعاده خلص',dup:'إنت حاجز الرحلة دي قبل كده',days:'اختار يوم على الأقل',free:'فيه كراسي فاضية، احجزي عادي',bad:'راجعي الاسم والرقم'}[e.message]||'حصلت مشكلة، راجع البيانات والنت وجرب تاني');
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3500)};
 const fmt=d=>d.split('-').reverse().join('/');
 const week=o=>{const d=new Date();d.setDate(d.getDate()-d.getDay()+o*7);return[...Array(5).keys()].map(i=>{const x=new Date(d);x.setDate(d.getDate()+i);return iso(x)})};
@@ -106,6 +106,7 @@ async function doBook(){
  if(error)return fail(error);dayL=[...picked].sort()[0];picked.clear();step=0;toast('اتحجز ✅ فاضل الدفع');rider();scrollTo(0,0);
 }
 async function mine(){
+ if(localStorage.ph)await db.rpc('claim_swapped',{p_token:token,p_phone:localStorage.ph});
  let {data}=await db.rpc('mine',{p_token:token});data=data||[];
  const {data:dn}=await db.rpc('driver_names'),dnm=Object.fromEntries((dn||[]).map(x=>[x.trip,x.name]));
  const [{data:wt},{data:cr},{data:an}]=await Promise.all([db.rpc('my_wait',{p_token:token}),db.rpc('my_credit',{p_token:token}),db.from('announcements').select('msg').gte('created',new Date(Date.now()-3*864e5).toISOString()).order('created',{ascending:false}).limit(2)]),
@@ -124,7 +125,7 @@ async function mine(){
    if(b.boarded)wb=`<div class="bus" style="background:var(--tl);color:#fff">✅ السواق أكد إنك ركبتي</div>`;
    else if(!p||b.stop>=p.stop)wb=`<button class="${b.waiting?'':'go'}" onclick="here('${b.id}',${!b.waiting})">${b.waiting?'✅ السواق عارف إنك واقفة (دوسي للإلغاء)':'🙋 أنا واقفة في المحطة'}</button>`}
   return `<div class="card"><div class="row" style="padding:0"><b>${dayName(b.ride_date)} · ${t.time}</b><small>${b.paid?'✅ تم الدفع':b.proof?'🕓 مستني التأكيد':'لسه'}</small></div><small>${t.s[b.stop]} (${m[b.stop]}) · ${b.seats} كرسي${dnm[b.trip]?' · السواق '+esc(dnm[b.trip]):''}</small>${bus}${wb}
-  ${b.cancel_req?'<br><small>🕓 طلب الإلغاء مستني الموافقة</small>':`<button onclick="cxl('${b.id}')">اطلب إلغاء</button>${b.weekly?'':`<select onchange="mv('${b.id}',this.value)"><option value="">نقل ليوم تاني…</option>${mvd.filter(d=>d!=b.ride_date).map(d=>`<option value="${d}">${dayName(d)} ${fmt(d)}</option>`).join('')}</select>`}<select onchange="chs('${b.id}',this.value)"><option value="">تغيير نقطة الركوب…</option>${t.s.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select>`}</div>`}));
+  ${b.cancel_req?'<br><small>🕓 طلب الإلغاء مستني الموافقة</small>':`<button onclick="cxl('${b.id}')">اطلب إلغاء</button><select onchange="chs('${b.id}',this.value)"><option value="">تغيير نقطة الركوب…</option>${t.s.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select>${b.swap_name?`<br><small>🔁 طلب تبديل لـ ${esc(b.swap_name)} مستني موافقة صاحب الباص</small><button onclick="cs('${b.id}')">إلغاء التبديل</button>`:`<button onclick="sw('${b.id}')">🔁 بدّلي باسم حد تاني</button>`}`}</div>`}));
  const nb=window.Notification&&Notification.permission=='default'?`<button onclick="Notification.requestPermission().then(mine)">🔔 فعّلي التنبيهات</button>`:'';
  $('my').innerHTML=nb+(html.concat((wt||[]).map(w=>`<div class="card"><b>⏳ ${dayName(w.ride_date)} · ${T[w.trip].time}</b> <small>انتظار رقم ${w.pos}، هنحجزلك أول ما كرسي يفضى</small><button onclick="lw('${w.id}')">إلغاء الانتظار</button></div>`)).join('')||'<p class="s">مفيش حجوزات</p>');
 }
@@ -136,8 +137,9 @@ async function wait(d){if($('nm')){localStorage.nm=$('nm').value;localStorage.ph
  error?fail(error):(toast('دخلتي الانتظار ⏳'),mine())}
 async function lw(id){await db.rpc('leave_wait',{p_token:token,p_id:id});mine()}
 async function useCr(){await db.rpc('use_credit',{p_token:token});toast('اتخصم من رصيدك');mine()}
-async function mv(id,d){if(!d)return;const {error}=await db.rpc('move_seat',{p_token:token,p_id:id,p_date:d});error?fail(error):(toast('اتنقل ✅'),mine())}
 async function chs(id,x){if(x==='')return;const {error}=await db.rpc('act',{p_token:token,p_id:id,p_action:'stop',p_stop:+x});error?fail(error):(toast('اتغيرت النقطة ✅'),mine())}
+async function sw(id){const n=(prompt('اسم اللي هتاخد مكانك')||'').trim(),ph=n&&(prompt('رقم موبايلها (01xxxxxxxxx)')||'').trim();if(!n||!ph)return;const {error}=await db.rpc('req_swap',{p_token:token,p_id:id,p_name:n,p_phone:ph});error?fail(error):(toast('الطلب اتبعت لصاحب الباص 🕓'),mine())}
+async function cs(id){await db.rpc('cancel_swap',{p_token:token,p_id:id});mine()}
 async function cxl(id){if(confirm('تبعت طلب إلغاء لصاحب الباص؟')){const {error}=await db.rpc('act',{p_token:token,p_id:id,p_action:'cancel'});error?fail(error):mine()}}
 // بيصغّر الصورة لحوالي 50KB قبل الرفع عشان ميستهلكش المساحة
 async function upload(f,ids,wf){
@@ -203,8 +205,11 @@ async function load(){
  const n=data.reduce((a,b)=>a+b.seats,0);
  const txt=`رحله الساعه ${x.time} ${x.r?'مساءً':'صباحا'} من ${route(x)} يوم ${dayName(d)} الموافق ${fmt(d)}\nوقت الانتظار ${x.wait} بعد وقت العميل الاساسي\n`+stops(x).map((s,i)=>{const p=data.filter(b=>b.stop==i);return `نقطه ${i+1} ${s}${p.length?'':' ❌'}`+p.map(b=>`\n${b.name} ${b.phone}${b.seats>1?' ('+b.seats+')':''}`).join('')}).join('\n');
  $('ls').innerHTML=`<p>محجوز ${n} من ${S.seats} ${n>=S.seats?'🔴 كومبليت':''}</p><pre id="txt">${esc(txt)}</pre>`+data.map(b=>`<pre>${esc(b.name)} - ${b.paid?'✅ تم الدفع':b.proof?'🕓 بعت صورة':'⚠️ مدفعش'}${b.boarded?' - 🚌 ركب':''}${b.cancel_req?' - طالب إلغاء':''}
-${!b.paid&&!b.proof?`<a target="_blank" href="https://wa.me/2${b.phone}?text=${encodeURIComponent('تذكير: لسه مدفعتيش حجز مشوار '+fmt(b.ride_date)+'، حوّلي على '+PAY)}">💬 ذكّريها بالدفع</a>`:''}${b.proof?`<button onclick="see('${b.proof}')">شوف الصورة</button>`:''}${b.proof&&!b.paid?`<button class="go" onclick="paid('${b.id}','${b.proof}')">أكد الدفع</button>`:''}${b.cancel_req?`<button onclick="db.from('bookings').update({cancelled:true}).eq('id','${b.id}').then(load)">وافق على الإلغاء</button>`:''}<button onclick="if(confirm('تلغي الحجز ده؟'))db.from('bookings').update({cancelled:true}).eq('id','${b.id}').then(load)">🗑 إلغاء الحجز</button></pre>`).join('')+((wl||[]).length?`<pre>⏳ الانتظار:\n${wl.map(w=>esc(w.name)+' '+w.phone+(w.seats>1?' ('+w.seats+')':'')).join('\n')}</pre>`:'');
+${b.swap_name?`<br>🔁 طلب تبديل لـ ${esc(b.swap_name)} ${esc(b.swap_phone)}<button class="go" onclick="swapOk('${b.id}')">وافق على التبديل</button><button onclick="swapNo('${b.id}')">ارفض</button>`:''}${!b.paid&&!b.proof?`<a target="_blank" href="https://wa.me/2${b.phone}?text=${encodeURIComponent('تذكير: لسه مدفعتيش حجز مشوار '+fmt(b.ride_date)+'، حوّلي على '+PAY)}">💬 ذكّريها بالدفع</a>`:''}${b.proof?`<button onclick="see('${b.proof}')">شوف الصورة</button>`:''}${b.proof&&!b.paid?`<button class="go" onclick="paid('${b.id}','${b.proof}')">أكد الدفع</button>`:''}${b.cancel_req?`<button onclick="db.from('bookings').update({cancelled:true}).eq('id','${b.id}').then(load)">وافق على الإلغاء</button>`:''}<button onclick="if(confirm('تلغي الحجز ده؟'))db.from('bookings').update({cancelled:true}).eq('id','${b.id}').then(load)">🗑 إلغاء الحجز</button></pre>`).join('')+((wl||[]).length?`<pre>⏳ الانتظار:\n${wl.map(w=>esc(w.name)+' '+w.phone+(w.seats>1?' ('+w.seats+')':'')).join('\n')}</pre>`:'');
 }
+async function swapOk(id){const {data:b}=await db.from('bookings').select('*').eq('id',id).single();if(!b||!b.swap_name||!confirm('تبدّلي '+b.name+' بـ '+b.swap_name+'؟'))return;
+ await db.from('bookings').update({name:b.swap_name,phone:b.swap_phone,swap_name:null,swap_phone:null,token:crypto.randomUUID(),claimable:true,boarded:false,waiting:false}).eq('id',id);load()}
+async function swapNo(id){await db.from('bookings').update({swap_name:null,swap_phone:null}).eq('id',id);load()}
 async function see(p){const {data}=await db.storage.from('proofs').createSignedUrl(p,300);if(data)open(data.signedUrl)}
 async function paid(id,p){await db.from('bookings').update({paid:true}).eq('proof',p);load()}
 // صور الأسابيع اللي فاتت بتتمسح أول ما صاحب الباص يفتح شاشته في أسبوع جديد
