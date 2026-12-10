@@ -179,7 +179,7 @@ async function admin(){
  const {data:{session}}=await db.auth.getSession();
  if(!session){app.innerHTML=`<h2>دخول صاحب الباص</h2><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="الباسورد"><button class="go" onclick="db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}).then(r=>r.error?toast('بيانات غلط'):admin())">دخول</button>`;return}
  const {data:dr}=await db.from('drivers').select('*');
- app.innerHTML=`<h2>القوائم</h2><input type="date" id="dt" value="${iso(new Date())}" onchange="load()"><select id="tr" onchange="load()">${opts(T.map(x=>route(x)+' '+x.time))}</select>
+ app.innerHTML=`<div class="row"><small>داخلة بـ ${esc(session.user.email)}</small><button style="width:auto;padding:4px 14px" onclick="db.auth.signOut().then(admin)">تسجيل خروج</button></div><h2>القوائم</h2><input type="date" id="dt" value="${iso(new Date())}" onchange="load()"><select id="tr" onchange="load()">${opts(T.map(x=>route(x)+' '+x.time))}</select>
  <div id="ls"></div><button class="go" onclick="navigator.clipboard.writeText($('txt').textContent)">نسخ للواتساب</button>
  <h3>الإعدادات</h3><label>عدد الكراسي<input id="cs" type="number" value="${S.seats}"></label>
  <label>يوم فتح الحجز<select id="od">${opts(['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'],S.open_dow)}</select></label>
