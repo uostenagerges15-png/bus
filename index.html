@@ -5,6 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>مشوار</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0E5E6F">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="مشوار">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#E9EEEC;--card:#fff;--ink:#1D2B33;--soft:#5B6B72;--line:#D5DDDA;--tl:#0E5E6F;--sun:#F2B33D;--red:#D64545;color-scheme:light}
@@ -30,9 +35,10 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 #toast.on{opacity:1}
 a{color:var(--tl);font-weight:700}
 .bus.al{background:var(--red);color:#fff}.bus.al a{color:#fff}.pk{background:rgba(214,69,69,.12);color:var(--red);border-radius:8px;padding:0 6px;font-weight:700}
+#instw{padding:8px 14px 0;max-width:460px;margin:auto}#instw button{margin:0}#iosh{margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:.9rem}
 </style>
 </head>
-<body><header class="bar"><span>🚌 مشوار</span><small>جسر السويس ⇄ زهراء المعادي</small></header><div id="toast"></div><main id="app">جاري التحميل…</main>
+<body><header class="bar"><span>🚌 مشوار</span><small>جسر السويس ⇄ زهراء المعادي</small></header><div id="instw" hidden><button id="inst" class="go">📲 تحميل التطبيق</button><div id="iosh" hidden>على الآيفون: اضغطي زرار المشاركة <b>⬆️</b> في سفاري، وبعدين <b>إضافة إلى الشاشة الرئيسية</b>.</div></div><div id="toast"></div><main id="app">جاري التحميل…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 // ===== حطي بيانات مشروعك هنا =====
@@ -232,6 +238,20 @@ async function paid(id,p){await db.from('bookings').update({paid:true}).eq('proo
 async function clean(){const cur=wkOf(iso(new Date())),{data}=await db.storage.from('proofs').list('',{limit:100});
  for(const f of data||[])if(/^\d{4}-/.test(f.name)&&f.name<cur){const {data:fs}=await db.storage.from('proofs').list(f.name,{limit:1000});if(fs&&fs.length)await db.storage.from('proofs').remove(fs.map(x=>f.name+'/'+x.name))}}
 start();
+</script>
+<script>
+// تحميل التطبيق (PWA)
+(()=>{
+ const w=document.getElementById('instw'),b=document.getElementById('inst'),h=document.getElementById('iosh');
+ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+ if(standalone)return;
+ let dp=null;const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;w.hidden=false});
+ addEventListener('appinstalled',()=>{w.hidden=true});
+ if(ios)w.hidden=false;
+ b.onclick=async()=>{if(dp){dp.prompt();await dp.userChoice;dp=null;w.hidden=true}else h.hidden=!h.hidden};
+ if('serviceWorker' in navigator&&(location.protocol=='https:'||location.hostname=='localhost'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
 </script>
 </body>
 </html>
