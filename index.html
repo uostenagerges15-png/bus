@@ -50,6 +50,17 @@ a{color:var(--tl);font-weight:700}
 <body><header class="bar"><span><button id="bk" hidden onclick="back()" style="width:auto;margin:0 0 0 8px;padding:2px 10px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.5)">→</button>🚌 مشوار</span><small>جسر السويس ⇄ زهراء المعادي</small></header><div id="instw" hidden><button id="inst" class="go">📲 تحميل التطبيق</button><div id="iosh" hidden>على الآيفون: اضغطي زرار المشاركة <b>⬆️</b> في سفاري، وبعدين <b>إضافة إلى الشاشة الرئيسية</b>.</div></div><div id="toast"></div><main id="app">جاري التحميل…</main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
+// "لحظة…" بعد أي ضغطة بتكلم السيرفر، ومنع الضغط مرتين
+let pend=0,tapAt=0,wt=null,wtT;
+document.addEventListener('click',()=>tapAt=Date.now(),true);
+function unwait(){clearTimeout(wtT);if(wt){wt.remove();wt=null}}
+async function tfetch(u,o){pend++;
+ if(!wt&&Date.now()-tapAt<1500){wt=document.createElement('div');wt.style.cssText='position:fixed;inset:0;z-index:9999;display:flex;align-items:flex-end;justify-content:center;padding-bottom:90px';
+  wt.innerHTML='<div style="background:#222;color:#fff;padding:10px 22px;border-radius:30px;font-weight:700">⏳ لحظة…</div>';document.body.appendChild(wt);wtT=setTimeout(unwait,12000)}
+ try{return await fetch(u,o)}finally{pend--;setTimeout(()=>{if(!pend)unwait()},150)}}
+const calm=()=>!pend&&Date.now()-tapAt>4000&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName);
+</script>
+<script>
 // ===== حطي بيانات مشروعك هنا =====
 const URL_='https://tnwtmthvdawhwlzdredg.supabase.co', KEY='sb_publishable_BNsX10TczzEjF2eVQ8Y-Sg_CD9CNEEx';
 const PAY="01145165767";
@@ -81,7 +92,7 @@ const price=n=>n>=3?pWk():pDay();
 const unit=b=>b.price??(b.weekly?pWk():pDay()), amt=b=>b.seats*unit(b);
 let db,token,trip=0,wkO=0,S,H=[],rtS={};
 async function start(){
- db=supabase.createClient(URL_,KEY);
+ db=supabase.createClient(URL_,KEY,{global:{fetch:tfetch}});
  token=localStorage.token||(localStorage.token=crypto.randomUUID());
  S=(await db.from('settings').select('*').single()).data;
  if(S.trips)T=S.trips;if(!T[trip]||T[trip].off)trip=T.findIndex(x=>!x.off);if(trip<0)trip=0;
@@ -124,7 +135,7 @@ async function rider(){
  $('lst').innerHTML=`<small>${fmt(dayL)} · محجوز ${nm.reduce((a,x)=>a+x.seats,0)} من ${S.seats}</small>`+t.s.map((s,i)=>{const p=nm.filter(x=>x.stop==i);return `<div style="border-top:1px solid var(--line);padding:6px 0"><b>نقطة ${i+1} ${s}</b> <small>${t.m.split(' ')[i]}</small>${p.length?'':' ❌'}${p.map(x=>`<br>${esc(x.name)}${x.seats>1?' ('+x.seats+')':''} ${x.paid?'<b style="color:var(--tl)">✅ تم الدفع</b>':''}`).join('')}</div>`}).join('');
  mine();
  if(!ch)ch=db.channel('r').on('postgres_changes',{event:'*',schema:'public',table:'bus_pos'},()=>location.hash=='#rider'&&mine()).subscribe();
- if(!window.pl)window.pl=setInterval(()=>location.hash=='#rider'&&mine(),30000);
+ if(!window.pl)window.pl=setInterval(()=>location.hash=='#rider'&&calm()&&mine(),30000);
 }
 function tg(d){picked.has(d)?picked.delete(d):picked.add(d);rider()}
 function calc(){const n=picked.size;$('pr').innerHTML=n?`<small>الإجمالي</small><br><b>${n*seats*price(n)} ج</b> <small>(${price(n)} ج للرحلة)</small>`:''}
@@ -231,7 +242,7 @@ async function driver(){
   ${p.map(b=>`<div class="row" style="padding:4px 0;flex-wrap:wrap;gap:4px"><span>${esc(b.name)}${b.seats>1?' ('+b.seats+')':''} ${b.paid?'✅':'⚠️'} ${b.waiting&&!b.boarded?'<span class="pk">🙋 واقف</span>':''}${!b.boarded&&b.late?'<span class="pk">⏱ هتتأخر</span>':''}${!b.boarded&&b.absent?'<span class="pk">🚫 مش جاية</span>':''}</span><span><a href="tel:${b.phone}">📞</a> <a target="_blank" href="https://wa.me/2${b.phone}">💬</a> <button class="${b.boarded?'':'go'}" style="width:auto;padding:2px 12px;margin:0 6px" onclick="board('${b.id}',${!b.boarded})">${b.boarded?'✅ ركب':'ركب'}</button></span></div>`).join('')}
   ${cur?'<small>✔ الباص هنا</small>':`<button onclick="goTo(${i})">وصلت هنا</button>`}</div>`}).join('')}`;
  const w=data.filter(b=>b.waiting).length;if(w>(window.pw||0))navigator.vibrate&&navigator.vibrate(200);window.pw=w;
- clearInterval(window.dr);window.dr=setInterval(()=>location.hash=='#driver'&&driver(),10000);
+ clearInterval(window.dr);window.dr=setInterval(()=>location.hash=='#driver'&&calm()&&driver(),10000);
 }
 async function goTo(i){dStop=i;dTouch=dTrip;await send();driver()}
 async function endTrip(){if(!await okq('تنهي الرحلة؟'))return;if(watch){navigator.geolocation.clearWatch(watch);watch=null}await db.rpc('end_trip',{p_pin:localStorage.pin,d:iso(new Date()),t:dTrip});dStop=0;dTouch=-1;driver()}
@@ -242,12 +253,15 @@ function share(){
  let last=0;watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last>20000){last=Date.now();send(p.coords)}},()=>toast('اسمح للمتصفح ياخد اللوكيشن'),{enableHighAccuracy:true});
  send();driver();
 }
+async function logout(){
+ try{await Promise.race([db.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+ Object.keys(localStorage).filter(k=>k.startsWith('sb-')).forEach(k=>localStorage.removeItem(k));location.reload()}
 async function admin(){
  const {data:{session}}=await db.auth.getSession();
  if(!session){app.innerHTML=`<h2>دخول صاحب الباص</h2><input id="em" type="email" placeholder="الإيميل"><input id="pw" type="password" placeholder="الباسورد"><button class="go" onclick="db.auth.signInWithPassword({email:$('em').value,password:$('pw').value}).then(r=>r.error?toast('بيانات غلط'):admin())">دخول</button>`;return}
  const {data:dr}=await db.from('drivers').select('*');
  if(!['ls','dr','st','an','rp'].includes(tab))tab='ls';
- app.innerHTML=`<div class="row"><small>داخلة بـ ${esc(session.user.email)}</small><button style="width:auto;padding:4px 14px" onclick="db.auth.signOut().then(admin)">تسجيل خروج</button></div>
+ app.innerHTML=`<div class="row"><small>داخلة بـ ${esc(session.user.email)}</small><button style="width:auto;padding:4px 14px" onclick="logout()">تسجيل خروج</button></div>
  <div class="tabs">${[['ls','📋','القوائم'],['dr','🧑‍✈️','السواقين'],['st','⚙️','الإعدادات'],['an','📢','إعلان/إجازة'],['rp','📊','التقرير']].map(([k,i,l])=>`<button data-k="${k}" class="${tab==k?'on':''}" onclick="stab('${k}')"><span>${i}</span>${l}</button>`).join('')}</div>
  <div class="pane" data-k="ls" ${tab=='ls'?'':'hidden'}><input type="date" id="dt" value="${iso(new Date())}" onchange="load()"><select id="tr" onchange="load()">${opts(T.map(x=>route(x)+' '+x.time))}</select>
  <div id="ls"></div><button class="go" onclick="navigator.clipboard.writeText($('txt').textContent);toast('اتنسخت')">نسخ للواتساب</button></div>
