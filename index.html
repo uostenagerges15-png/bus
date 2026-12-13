@@ -28,6 +28,11 @@ button:active{transform:scale(.96)}
 .chips{display:flex;gap:6px}.chips button{width:auto;flex:1;min-width:0;padding:8px 2px;font-size:.85rem;border-radius:10px}
 .chips .on{background:var(--tl);color:#fff;border-color:var(--tl)}button:disabled{opacity:.45}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0}
+summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
+.tabs{display:flex;gap:6px;margin:4px 0 8px}.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;padding:8px 2px;font-size:.78rem;border-radius:14px;line-height:1.35;position:relative;margin:0}.tabs button span{font-size:1.25rem}.tabs .on{background:var(--tl);color:#fff;border-color:var(--tl);box-shadow:0 4px 12px rgba(14,94,111,.3)}.tabs b{position:absolute;top:0;inset-inline-end:8px;color:var(--red);font-size:.9rem}
+.pane[hidden]{display:none}
+.hero{background:linear-gradient(135deg,#0E5E6F,#17808F);color:#fff;border-radius:20px;padding:16px;margin:10px 0}.hero small{color:rgba(255,255,255,.82)}.hero .big{font-size:1.3rem;font-weight:800;line-height:1.5}
+.st{display:flex;align-items:center;gap:12px;padding:9px 0;position:relative}.st i{width:12px;height:12px;border-radius:50%;background:var(--line);flex:none;position:relative;z-index:1}.st:not(:last-child)::before{content:'';position:absolute;inset-inline-start:4.5px;top:50%;height:100%;width:3px;background:var(--line)}.st.past::before{background:var(--tl)}.st.past i,.st.now i{background:var(--tl)}.st.now i{box-shadow:0 0 0 6px rgba(14,94,111,.25)}.st.me i{background:var(--sun)}.st.past{opacity:.6}.st.me span{font-weight:800}.st span{flex:1}
 pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px;font-size:.85rem}
 #pr b{font-size:1.6rem;color:var(--tl)}
 .bus{background:var(--sun);color:#1D2B33;border-radius:14px;padding:10px;font-weight:700;margin:8px 0}
@@ -82,10 +87,12 @@ function back(){if(location.hash=='#rider'&&step==1){step=0;rider();scrollTo(0,0
 function openText(){const d=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'][S.open_dow];return `حجز الأسبوع الجاي بيفتح يوم ${d} الساعة ${S.open_time.slice(0,5)}`}
 let seats=1,picked=new Set(),ch;
 const mins=x=>{const[h,m]=x.split(':').map(Number);return h*60+m};
-let step=0,dayL=null;
+let step=0,dayL=null,tab='book',rtSel='';
+function stab(k){tab=k;all('.pane').forEach(p=>p.hidden=p.dataset.k!=k);all('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k==k));scrollTo(0,0)}
 async function rider(){
  const t=T[trip],days=curW();dayL=dayL&&days.includes(dayL)?dayL:days[0];
- app.innerHTML=`<div id="inf"></div><div id="pay"></div><div class="card">${step==0?`<h3>اختاري رحلتك</h3>${T.map((x,i)=>`<button class="row ${i==trip?'on':''}" onclick="trip=${i};picked.clear();rider()"><span>${x.r?'راجع':'رايح'} ${x.time} ${x.r?'م':'ص'}</span><b>٨٠ ج</b></button>`).join('')}
+ app.innerHTML=`<div id="inf"></div><div class="tabs">${[['book','🎟','الحجز'],['route','🗺','خط السير'],['pay','💳','الدفع'],['list','📋','القايمة']].map(([k,i,l])=>`<button data-k="${k}" class="${tab==k?'on':''}" onclick="stab('${k}')"><span>${i}</span>${l}<b id="bd${k}"></b></button>`).join('')}</div>
+<div class="pane" data-k="book" ${tab=='book'?'':'hidden'}><div class="card">${step==0?`<h3>اختاري رحلتك</h3>${T.map((x,i)=>`<button class="row ${i==trip?'on':''}" onclick="trip=${i};picked.clear();rider()"><span>${x.r?'راجع':'رايح'} ${x.time} ${x.r?'م':'ص'}</span><b>٨٠ ج</b></button>`).join('')}
  <h3>نقطة الركوب</h3><select id="st" onchange="localStorage.st=this.value">${opts(stops(t),localStorage.st||0)}</select>
  <button class="go" onclick="step=1;rider()">التالي</button>`
  :`<button class="row" onclick="step=0;rider()"><span>${t.r?'راجع':'رايح'} ${t.time} · ${t.s[localStorage.st||0]}</span><small>تغيير</small></button>
@@ -95,8 +102,10 @@ async function rider(){
  <p id="pr"></p>
  ${localStorage.nm&&localStorage.ph?`<small>باسم ${esc(localStorage.nm)} · <a href="#rider" onclick="localStorage.nm='';rider()">تغيير</a></small>`:`<input id="nm" placeholder="الاسم"><input id="ph" inputmode="tel" placeholder="رقم الموبايل">`}
  <button class="go" onclick="doBook()">احجز</button><small>${payText()}</small>`}</div>
- <div class="card"><h3>قايمة رحلة ${t.time}</h3><div class="chips">${curW().map(d=>`<button class="${d==dayL?'on':''}" onclick="dayL='${d}';rider()">${dayName(d)}</button>`).join('')}</div><div id="lst">…</div></div>
- <h3>حجوزاتي</h3><div id="my"></div>`;
+ <h3>حجوزاتي</h3><div id="my"></div></div>
+<div class="pane" data-k="route" ${tab=='route'?'':'hidden'}><div id="rt"></div></div>
+<div class="pane" data-k="pay" ${tab=='pay'?'':'hidden'}><div id="pay"></div></div>
+<div class="pane" data-k="list" ${tab=='list'?'':'hidden'}><div class="card"><h3 style="margin-top:0">قايمة رحلة ${t.time}</h3><div class="chips">${curW().map(d=>`<button class="${d==dayL?'on':''}" onclick="dayL='${d}';rider()">${dayName(d)}</button>`).join('')}</div><div id="lst">…</div></div></div>`;
  if(step==1){const rows=await Promise.all(days.map(async d=>({d,l:H.some(h=>h.day==d)?-99:(await db.rpc('seats_left',{d,t:trip})).data})));const ok=rows.filter(r=>r.l>=seats).map(r=>r.d);
   $('dy').innerHTML=rows.map(({d,l})=>`<button ${l<seats?'disabled':''} class="${picked.has(d)?'on':''}" onclick="tg('${d}')">${dayName(d).replace('ال','')} <small>${fmt(d).slice(0,5)}</small><br><small>${l==-99?'إجازة':l<1?'كومبليت':l+' فاضي'}</small></button>`).join('')+`<button ${ok.length<days.length?'disabled':''} class="${ok.length==days.length&&ok.every(d=>picked.has(d))?'on':''}" onclick="picked=new Set(${esc(JSON.stringify(ok))});rider()">الأسبوع<br>كله</button>`;calc();
   const fl=rows.filter(r=>r.l<1&&r.l>-99);$('wl').innerHTML=fl.length?`<small>كومبليت؟ ادخلي الانتظار:</small><div class="chips">${fl.map(r=>`<button onclick="wait('${r.d}')">⏳ ${dayName(r.d).replace('ال','')}</button>`).join('')}</div>`:''}
@@ -117,14 +126,16 @@ async function mine(){
  if(localStorage.ph){await db.rpc('claim_swapped',{p_token:token,p_phone:localStorage.ph});await db.rpc('claim_phone',{p_token:token,p_phone:localStorage.ph})}
  let {data}=await db.rpc('mine',{p_token:token});data=data||[];
  const {data:dn}=await db.rpc('driver_info',{p_token:token}),dnm=Object.fromEntries((dn||[]).map(x=>[x.trip,x.name])),dph=Object.fromEntries((dn||[]).map(x=>[x.trip,x.phone])),dcar=Object.fromEntries((dn||[]).map(x=>[x.trip,x.car||'']));
- const [{data:wt},{data:cr},{data:sf},{data:an}]=await Promise.all([db.rpc('my_wait',{p_token:token}),db.rpc('my_credit',{p_token:token}),localStorage.ph?db.rpc('swaps_for',{p_phone:localStorage.ph}):{data:[]},db.from('announcements').select('msg').gte('created',new Date(Date.now()-3*864e5).toISOString()).order('created',{ascending:false}).limit(2)]),
+ const [{data:wt},{data:sf},{data:an}]=await Promise.all([db.rpc('my_wait',{p_token:token}),localStorage.ph?db.rpc('swaps_for',{p_phone:localStorage.ph}):{data:[]},db.from('announcements').select('msg').gte('created',new Date(Date.now()-3*864e5).toISOString()).order('created',{ascending:false}).limit(2)]),
   tm=iso(new Date(Date.now()+864e5)),mvd=week(0).concat(week(1)).filter(d=>d>iso(new Date())&&!H.some(h=>h.day==d));
- $('inf').innerHTML=(an||[]).map(x=>`<div class="bus">📢 ${esc(x.msg)}</div>`).join('')+H.slice(0,3).map(h=>`<div class="bus">🏖 إجازة ${dayName(h.day)} ${fmt(h.day)}${h.note?' - '+esc(h.note):''}</div>`).join('')+(sf||[]).map(x=>`<div class="card" style="border:2px solid var(--sun)"><b>🔁 ${esc(x.from_name)} هتبدّلك مكانها · ${dayName(x.ride_date)} ${T[x.trip].time}</b>${x.swap_paid?'<br><small>✅ التحويل اتأكد، مستني موافقة صاحب الباص ويظهر اسمك في القايمة</small>':`<small> حوّلي ${x.amount} ج بانستاباي على رقمها، ولما تستلم وصاحب الباص يوافق اسمك هينزل في القايمة</small><button class="row" onclick="navigator.clipboard.writeText('${x.from_phone}');toast('الرقم اتنسخ')"><span>حوّلي على ${x.from_phone}</span><small>نسخ</small></button>`}</div>`).join('')+(cr>0?`<div class="card">💰 رصيدك ${cr} ج<button onclick="useCr()">استخدمي الرصيد في الدفع</button></div>`:'');
+ $('inf').innerHTML=(an||[]).map(x=>`<div class="bus">📢 ${esc(x.msg)}</div>`).join('')+H.slice(0,3).map(h=>`<div class="bus">🏖 إجازة ${dayName(h.day)} ${fmt(h.day)}${h.note?' - '+esc(h.note):''}</div>`).join('')+(sf||[]).map(x=>`<div class="card" style="border:2px solid var(--sun)"><b>🔁 ${esc(x.from_name)} هتبدّلك مكانها · ${dayName(x.ride_date)} ${T[x.trip].time}</b>${x.swap_paid?'<br><small>✅ التحويل اتأكد، مستني موافقة صاحب الباص ويظهر اسمك في القايمة</small>':`<small> حوّلي ${x.amount} ج بانستاباي على رقمها، ولما تستلم وصاحب الباص يوافق اسمك هينزل في القايمة</small><button class="row" onclick="navigator.clipboard.writeText('${x.from_phone}');toast('الرقم اتنسخ')"><span>حوّلي على ${x.from_phone}</span><small>نسخ</small></button>`}</div>`).join('');
  const un=data.filter(b=>!b.paid&&!b.proof),due=un.reduce((a,b)=>a+b.seats*(b.weekly?75:80),0);
- $('pay').innerHTML=due?`<div class="card" style="border:2px solid var(--sun)"><h3>الدفع بانستاباي</h3><button class="row" onclick="navigator.clipboard.writeText(PAY);toast('الرقم اتنسخ')"><span>حوّلي على ${PAY}</span><small>نسخ</small></button>
+ $('bdpay').textContent=due?'●':'';
+ $('pay').innerHTML=due?`<div class="card" style="border:2px solid var(--sun)"><h3 style="margin-top:0">الدفع بانستاباي</h3><small>١) انسخي الرقم وحوّلي  ٢) ارفعي صورة التحويل</small><button class="row" onclick="navigator.clipboard.writeText(PAY);toast('الرقم اتنسخ')"><span>حوّلي على ${PAY}</span><small>نسخ</small></button>
  <small>${[75,80].map(p=>{const n=un.filter(b=>(b.weekly?75:80)==p).reduce((a,b)=>a+b.seats,0);return n?`${n} × ${p} = ${n*p} ج`:''}).filter(Boolean).join(' + ')}</small>
  <button class="row"><span>المبلغ</span><b>${due} ج</b></button>
- <label class="go" style="display:block;text-align:center;padding:11px;border-radius:14px;margin-top:6px">📎 ارفعي صورة التحويل<input hidden type="file" accept="image/*" onchange="upload(this.files[0],${esc(JSON.stringify(un.map(b=>b.id)))},'${wkOf(un.map(b=>b.ride_date).sort()[0])}')"></label></div>`:'';
+ <label class="go" style="display:block;text-align:center;padding:11px;border-radius:14px;margin-top:6px">📎 ارفعي صورة التحويل<input hidden type="file" accept="image/*" onchange="upload(this.files[0],${esc(JSON.stringify(un.map(b=>b.id)))},'${wkOf(un.map(b=>b.ride_date).sort()[0])}')"></label></div>`:'<div class="card" style="text-align:center"><div style="font-size:2.4rem">✅</div><b>مفيش حاجة مستنية الدفع</b></div>';
+ const RC=[];
  const html=await Promise.all(data.map(async b=>{const t=T[b.trip],m=t.m.split(' ');let bus='',wb='',pp=null,rt='';if(b.ride_date==tm)ping('rm'+b.id,'⏰ رحلتك بكرة '+t.time+' من '+t.s[b.stop]);
   if(b.ride_date==iso(new Date())){const {data:p}=await db.from('bus_pos').select('*').eq('ride_date',b.ride_date).eq('trip',b.trip).maybeSingle();pp=p;
    if(p){const n=b.stop-p.stop,eta=n>0?mins(m[b.stop])-mins(m[p.stop]):0,soon=!b.boarded&&(n==0||(n>0&&eta<=10));
@@ -132,13 +143,13 @@ async function mine(){
     bus=`<div class="bus ${soon?'al':''}">${soon&&n>0?'🔔 جهّزي نفسك! ':''}🚌 ${n>0?`الباص عند ${t.s[p.stop]}، قدامك ${n} نقطة، حوالي ${mins(m[b.stop])-mins(m[p.stop])} دقيقة`:n==0?'الباص في نقطتك دلوقتي':'الباص عدّى نقطتك'}${p.lat?` · <a target="_blank" href="https://maps.google.com/?q=${p.lat},${p.lng}">الخريطة</a>`:''}</div>`}
    if(b.boarded)wb=`<div class="bus" style="background:var(--tl);color:#fff">✅ السواق أكد إنك ركبتي</div>`;
    else if(!p||b.stop>=p.stop)wb=`<button class="${b.waiting?'':'go'}" onclick="here('${b.id}',${!b.waiting})">${b.waiting?'✅ السواق عارف إنك واقفة (دوسي للإلغاء)':'🙋 أنا واقفة في المحطة'}</button>`}
-  const td=b.ride_date==iso(new Date()),hm=pp&&new Date(pp.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
-  rt=`<details ${rtS[b.id]==1||(pp&&rtS[b.id]===undefined)?'open':''} ontoggle="rtS['${b.id}']=this.open?1:0"><summary><b>🗺 خط سير الرحلة</b>${pp?' · 🟢 شغالة':''}</summary>
-   <div class="s" style="margin:6px 0">📍 نقطتك: ${t.s[b.stop]} · ${m[b.stop]}${dnm[b.trip]?`<br>🧑‍✈️ السواق: ${esc(dnm[b.trip])}${dcar[b.trip]?` · 🚐 العربية: ${esc(dcar[b.trip])}`:''}${dph[b.trip]?` · <a href="tel:${dph[b.trip]}">📞 كلّميه</a>`:''}`:''}${pp?`<br>🚌 الباص عند ${t.s[pp.stop]} · آخر تحديث ${hm}`:td?'<br>الرحلة لسه ما بدأتش، مكان الباص هيظهر هنا أول ما السواق يبدأ':''}${b.boarded?'<br>✅ السواق أكد ركوبك':b.waiting?'<br>🙋 السواق عارف إنك واقفة':''}</div>${routeHtml(t,b,pp)}</details>`;
-  return `<div class="card"><div class="row" style="padding:0"><b>${dayName(b.ride_date)} · ${t.time}</b><small>${b.paid?'✅ تم الدفع':b.proof?'🕓 مستني التأكيد':'لسه'}</small></div><small>${t.s[b.stop]} (${m[b.stop]}) · ${b.seats} كرسي${dnm[b.trip]?' · السواق '+esc(dnm[b.trip]):''}${dcar[b.trip]?' · 🚐 '+esc(dcar[b.trip]):''}</small>${bus}${wb}${rt}
+  RC.push({b,t,m,pp,wb});
+
+  return `<div class="card"><div class="row" style="padding:0"><b>${dayName(b.ride_date)} · ${t.time}</b><small>${b.paid?'✅ تم الدفع':b.proof?'🕓 مستني التأكيد':'لسه'}</small></div><small>${t.s[b.stop]} (${m[b.stop]}) · ${b.seats} كرسي${dnm[b.trip]?' · السواق '+esc(dnm[b.trip]):''}${dcar[b.trip]?' · 🚐 '+esc(dcar[b.trip]):''}</small>${bus}${wb}
   ${b.cancel_req?'<br><small>🕓 طلب الإلغاء مستني الموافقة</small>':`<button onclick="cxl('${b.id}')">اطلب إلغاء</button><select onchange="chs('${b.id}',this.value)"><option value="">تغيير نقطة الركوب…</option>${t.s.map((s,i)=>`<option value="${i}">${s}</option>`).join('')}</select>${b.swap_name?`<br><small>🔁 تبديل لـ ${esc(b.swap_name)}: ${b.swap_paid?'استلمتي الفلوس ✅ مستني موافقة صاحب الباص':`مستني تحوّلك ${b.seats*(b.weekly?75:80)} ج بانستاباي على رقمك ${b.phone}`}</small>${b.swap_paid?'':`<button class="go" onclick="sp('${b.id}')">✅ استلمت الفلوس</button>`}<button onclick="cs('${b.id}')">إلغاء التبديل</button>`:`<button onclick="sw('${b.id}')">🔁 بدّلي باسم حد تاني</button>`}`}</div>`}));
  const nb=window.Notification&&Notification.permission=='default'?`<button onclick="Notification.requestPermission().then(mine)">🔔 فعّلي التنبيهات</button>`:'';
  $('my').innerHTML=nb+(html.concat((wt||[]).map(w=>`<div class="card"><b>⏳ ${dayName(w.ride_date)} · ${T[w.trip].time}</b> <small>انتظار رقم ${w.pos}، هنحجزلك أول ما كرسي يفضى</small><button onclick="lw('${w.id}')">إلغاء الانتظار</button></div>`)).join('')||'<p class="s">مفيش حجوزات</p>')+`<details class="card"><summary><b>مش لاقية حجزك؟</b></summary><small>لو فتحتي من موبايل تاني أو المتصفح اتمسح، اكتبي الرقم اللي حجزتي بيه</small><input id="rph" inputmode="tel" placeholder="01xxxxxxxxx"><button class="go" onclick="rec()">رجّعي حجوزاتي</button></details>`;
+ RC.sort((x,y)=>x.b.ride_date<y.b.ride_date?-1:x.b.ride_date>y.b.ride_date?1:mins(x.t.time)-mins(y.t.time));routeTab(RC,dnm,dph,dcar);
 }
 // تنبيه مرة واحدة لكل حجز: رسالة + اهتزاز + إشعار لو مسموح
 function ping(key,msg){if(localStorage[key])return;localStorage[key]=1;toast(msg);navigator.vibrate&&navigator.vibrate([300,150,300]);try{window.Notification&&Notification.permission=='granted'&&new Notification('🚌 مشوار',{body:msg})}catch(e){}}
@@ -147,13 +158,20 @@ async function wait(d){if($('nm')){localStorage.nm=$('nm').value;localStorage.ph
  const {error}=await db.rpc('join_wait',{p_token:token,p_name:localStorage.nm,p_phone:localStorage.ph,p_trip:trip,p_stop:+(localStorage.st||0),p_seats:seats,p_date:d});
  error?fail(error):(toast('دخلتي الانتظار ⏳'),mine())}
 async function lw(id){await db.rpc('leave_wait',{p_token:token,p_id:id});mine()}
-async function useCr(){await db.rpc('use_credit',{p_token:token});toast('اتخصم من رصيدك');mine()}
 async function chs(id,x){if(x==='')return;const {error}=await db.rpc('act',{p_token:token,p_id:id,p_action:'stop',p_stop:+x});error?fail(error):(toast('اتغيرت النقطة ✅'),mine())}
 async function sw(id){const n=(prompt('اسم اللي هتاخد مكانك')||'').trim(),ph=n&&(prompt('رقم موبايلها (01xxxxxxxxx)')||'').trim();if(!n||!ph)return;const {error}=await db.rpc('req_swap',{p_token:token,p_id:id,p_name:n,p_phone:ph});error?fail(error):(toast('الطلب اتبعت لصاحب الباص 🕓'),mine())}
 async function sp(id){if(!confirm('الفلوس وصلتك فعلًا على انستاباي؟'))return;await db.rpc('confirm_swap_paid',{p_token:token,p_id:id});mine()}
 async function cs(id){await db.rpc('cancel_swap',{p_token:token,p_id:id});mine()}
-function routeHtml(t,b,p){const m=t.m.split(' ');return t.s.map((s,i)=>{const past=p&&i<p.stop,at=p&&i==p.stop,me=i==b.stop;
- return `<div style="display:flex;gap:8px;padding:5px 6px;border-radius:10px;${past?'opacity:.5;':''}${me?'background:rgba(14,94,111,.12);font-weight:800;':''}${at?'border:1px solid var(--sun);':''}"><span>${at?'🚌':past?'✅':me?'📍':'⚪'}</span><span style="flex:1">${s}${me?' (نقطتك)':''}</span><small>${m[i]}</small></div>`}).join('')}
+function routeTab(RC,dnm,dph,dcar){
+ if(!RC.length){$('rt').innerHTML='<div class="card" style="text-align:center"><div style="font-size:2.4rem">🚌</div><b>مفيش رحلة محجوزة</b><br><small>احجزي رحلتك وخط السير هيظهر هنا</small></div>';return}
+ const td=iso(new Date());
+ const c=RC.find(x=>x.b.id==rtSel)||RC.find(x=>x.b.ride_date==td)||RC[0],{b,t,m,pp,wb}=c,n=pp?b.stop-pp.stop:null,eta=n>0?mins(m[b.stop])-mins(m[pp.stop]):0,isT=b.ride_date==td;
+ const head=pp?(b.boarded?'✅ إنتي في الباص':n>0?'الباص هيوصلك بعد حوالي '+eta+' دقيقة':n==0?'🚌 الباص عند نقطتك دلوقتي':'الباص عدّى نقطتك'):(isT?'الرحلة لسه ما بدأتش':'ميعاد ركوبك '+m[b.stop]);
+ const hm=pp&&new Date(pp.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+ const sel=RC.length>1?`<div class="chips" style="flex-wrap:wrap">${RC.map(x=>`<button class="${x.b.id==b.id?'on':''}" onclick="rtSel='${x.b.id}';mine()">${dayName(x.b.ride_date).replace('ال','')} ${x.t.time}</button>`).join('')}</div>`:'';
+ $('rt').innerHTML=sel+`<div class="hero"><small>${dayName(b.ride_date)} ${fmt(b.ride_date)} · ${t.r?'راجع':'رايح'} ${t.time}</small><div class="big">${head}</div><small>${pp?'🚌 الباص عند '+t.s[pp.stop]+(n>0?' · قدامك '+n+' نقطة':'')+' · آخر تحديث '+hm:'📍 نقطتك: '+t.s[b.stop]}</small>${pp&&pp.lat?`<br><a style="color:#fff;font-weight:700" target="_blank" href="https://maps.google.com/?q=${pp.lat},${pp.lng}">🗺 افتحي مكان الباص على الخريطة</a>`:''}</div>${wb}
+ ${dnm[b.trip]||dcar[b.trip]?`<div class="card"><div class="row" style="padding:0"><span>🧑‍✈️ <b>${esc(dnm[b.trip]||'السواق')}</b>${dcar[b.trip]?' · 🚐 '+esc(dcar[b.trip]):''}</span>${dph[b.trip]?`<a href="tel:${dph[b.trip]}" style="font-weight:800;color:var(--tl)">📞 كلّميه</a>`:''}</div></div>`:''}
+ <div class="card"><h3 style="margin-top:0">خط السير</h3>${t.s.map((s,i)=>{const past=pp&&i<pp.stop,at=pp&&i==pp.stop,me=i==b.stop;return `<div class="st ${past?'past':''} ${at?'now':''} ${me?'me':''}"><i></i><span>${at?'🚌 ':''}${s}${me?' (نقطتك)':''}</span><small>${m[i]}</small></div>`}).join('')}</div>`}
 async function rec(){const p=$('rph').value.trim();const {data,error}=await db.rpc('claim_phone',{p_token:token,p_phone:p});if(error)return toast('راجعي الرقم');localStorage.ph=p;toast(data?'رجعنالك '+data+' حجز ✅':'مفيش حجوزات جاية على الرقم ده');mine()}
 async function cxl(id){if(confirm('تبعت طلب إلغاء لصاحب الباص؟')){const {error}=await db.rpc('act',{p_token:token,p_id:id,p_action:'cancel'});error?fail(error):mine()}}
 // بيصغّر الصورة لحوالي 50KB قبل الرفع عشان ميستهلكش المساحة
@@ -205,20 +223,26 @@ async function admin(){
  const {data:dr}=await db.from('drivers').select('*');
  app.innerHTML=`<div class="row"><small>داخلة بـ ${esc(session.user.email)}</small><button style="width:auto;padding:4px 14px" onclick="db.auth.signOut().then(admin)">تسجيل خروج</button></div><h2>القوائم</h2><input type="date" id="dt" value="${iso(new Date())}" onchange="load()"><select id="tr" onchange="load()">${opts(T.map(x=>route(x)+' '+x.time))}</select>
  <div id="ls"></div><button class="go" onclick="navigator.clipboard.writeText($('txt').textContent)">نسخ للواتساب</button>
- <h3>الإعدادات</h3><label>عدد الكراسي<input id="cs" type="number" value="${S.seats}"></label>
+ <details class="card"><summary><b>⚙️ الإعدادات والسواقين</b></summary><h3>الإعدادات</h3><label>عدد الكراسي<input id="cs" type="number" value="${S.seats}"></label>
  <label>يوم فتح الحجز<select id="od">${opts(['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'],S.open_dow)}</select></label>
  <label>الساعة<input id="ot" type="time" value="${S.open_time.slice(0,5)}"></label>
- <h3>سواقين الرحلات (اسم + رقم سري لكل رحلة)</h3>${T.map((x,i)=>{const r=(dr||[]).find(q=>q.trip==i)||{};return `<label>${route(x)} ${x.time}<input id="dn${i}" placeholder="اسم السواق" value="${esc(r.name||'')}"><input id="dp${i}" placeholder="الرقم السري" value="${esc(r.pin||'')}"><input id="dh${i}" inputmode="tel" placeholder="موبايل السواق (للركاب)" value="${esc(r.phone||'')}"><input id="dc${i}" placeholder="رقم العربية (للركاب)" value="${esc(r.car||'')}"></label>`}).join('')}
- <button onclick="saveAll()">حفظ</button>
- <h3>إعلان للركاب (بيظهر ٣ أيام)</h3><input id="an" placeholder="اكتبي الإعلان"><button onclick="ann()">انشري</button><button onclick="db.from('announcements').delete().gte('created','2000-01-01').then(()=>toast('اتمسحت'))">امسحي كل الإعلانات</button>
- <h3>إجازة</h3><div class="chips" id="hc"></div><input id="hn" placeholder="السبب (اختياري)"><button onclick="hol()">سجلي الإجازة</button><div id="hl"></div>
- <h3>تقرير</h3><input id="r1" type="date" value="${week(0)[0]}"><input id="r2" type="date" value="${week(0)[4]}"><button onclick="rep()">اعرضي التقرير</button><pre id="rp" hidden></pre>`;
+ <h3>سواقين الرحلات (الرقم السري تكتبيه زي ما تحبي)</h3>${T.map((x,i)=>{const r=(dr||[]).find(q=>q.trip==i)||{};return `<label>${route(x)} ${x.time}<input id="dn${i}" placeholder="اسم السواق" value="${esc(r.name||'')}"><input id="dp${i}" placeholder="الرقم السري" value="${esc(r.pin||'')}"><input id="dh${i}" inputmode="tel" placeholder="موبايل السواق (للركاب)" value="${esc(r.phone||'')}"><input id="dc${i}" placeholder="رقم العربية (للركاب)" value="${esc(r.car||'')}"></label>`}).join('')}
+ <button class="go" onclick="saveAll()">حفظ</button></details>
+ <details class="card"><summary><b>📢 إعلان للركاب</b></summary><small>بيظهر ٣ أيام</small><input id="an" placeholder="اكتبي الإعلان"><button onclick="ann()">انشري</button><button onclick="db.from('announcements').delete().gte('created','2000-01-01').then(()=>toast('اتمسحت'))">امسحي كل الإعلانات</button>
+ </details>
+ <details class="card"><summary><b>🏖 إجازة</b></summary><div class="chips" id="hc"></div><input id="hn" placeholder="السبب (اختياري)"><button onclick="hol()">سجلي الإجازة</button><div id="hl"></div></details>
+ <details class="card"><summary><b>📊 تقرير</b></summary><input id="r1" type="date" value="${week(0)[0]}"><input id="r2" type="date" value="${week(0)[4]}"><button onclick="rep()">اعرضي التقرير</button><pre id="rp" hidden></pre></details>`;
  hc();hl();load();clean();db.channel('b').on('postgres_changes',{event:'*',schema:'public',table:'bookings'},load).subscribe();
 }
 async function saveAll(){
- const rs=await Promise.all([...T.map((x,i)=>db.from('drivers').upsert({trip:i,name:$('dn'+i).value.trim(),pin:$('dp'+i).value.trim(),phone:$('dh'+i).value.trim(),car:$('dc'+i).value.trim()})),db.from('settings').update({seats:+$('cs').value,open_dow:+$('od').value,open_time:$('ot').value}).eq('id',1)]);
- toast(rs.some(r=>r.error)?'مشكلة (الرقم السري لازم ٣ حروف أو أكتر)':'اتحفظ ✅')}
-async function ann(){const m=$('an').value.trim();if(!m)return;const {error}=await db.from('announcements').insert({msg:m});toast(error?'مشكلة':'اتنشر ✅');$('an').value=''}
+ let bad='';const ups=[];
+ T.forEach((x,i)=>{const v={name:$('dn'+i).value.trim(),pin:$('dp'+i).value.trim(),phone:$('dh'+i).value.trim(),car:$('dc'+i).value.trim()};
+  if(!v.pin){if(v.name||v.phone||v.car)bad='اكتبي رقم سري لرحلة '+x.time;return}
+  ups.push(db.from('drivers').upsert({trip:i,...v}))});
+ if(bad)return toast(bad);
+ const rs=await Promise.all([...ups,db.from('settings').update({seats:+$('cs').value,open_dow:+$('od').value,open_time:$('ot').value}).eq('id',1)]);
+ const e=rs.find(r=>r.error);toast(e?'مشكلة: '+e.error.message:'اتحفظ ✅')}
+async function ann(){const m=$('an').value.trim();if(!m)return;const {error}=await db.from('announcements').insert({msg:m});toast(error?'مشكلة: '+error.message:'اتنشر ✅');$('an').value=''}
 let hdSel='';
 function hc(){const td=iso(new Date());let w=week(0).filter(d=>d>=td);if(!w.length)w=week(1);if(!w.includes(hdSel))hdSel='';$('hc').innerHTML=w.map(d=>`<button class="${d==hdSel?'on':''}" onclick="hdSel='${d}';hc()">${dayName(d).replace('ال','')}<br><small>${fmt(d).slice(0,5)}</small></button>`).join('')}
 async function hol(){const day=hdSel;if(!day)return toast('اختاري اليوم');if(!confirm('تسجلي إجازة يوم '+dayName(day)+' '+fmt(day)+'؟'))return;const {error}=await db.rpc('admin_holiday',{p_day:day,p_note:$('hn').value.trim()});if(error)return toast('ماتسجلتش: '+error.message);toast('اتسجلت ✅');$('hn').value='';hdSel='';hc();hl();load()}
