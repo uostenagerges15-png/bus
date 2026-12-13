@@ -45,6 +45,7 @@ pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);bor
 a{color:var(--tl);font-weight:700}
 .bus.al{background:var(--red);color:#fff}.bus.al a{color:#fff}.pk{background:rgba(214,69,69,.12);color:var(--red);border-radius:8px;padding:0 6px;font-weight:700}
 #instw{padding:8px 14px 0;max-width:460px;margin:auto}#instw button{margin:0}#iosh{margin-top:6px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:.9rem}
+input[type=date]{-webkit-appearance:none;appearance:none;box-sizing:border-box;min-width:0;max-width:100%}
 </style>
 </head>
 <body><header class="bar"><span><button id="bk" hidden onclick="back()" style="width:auto;margin:0 0 0 8px;padding:2px 10px;background:transparent;color:inherit;border:1px solid rgba(255,255,255,.5)">→</button>🚌 مشوار</span><small>جسر السويس ⇄ زهراء المعادي</small></header><div id="instw" hidden><button id="inst" class="go">📲 تحميل التطبيق</button><div id="iosh" hidden>على الآيفون: اضغطي زرار المشاركة <b>⬆️</b> في سفاري، وبعدين <b>إضافة إلى الشاشة الرئيسية</b>.</div></div><div id="toast"></div><main id="app">جاري التحميل…</main>
@@ -146,8 +147,8 @@ async function doBook(){
 }
 async function mine(){
  if(localStorage.ph){await db.rpc('claim_swapped',{p_token:token,p_phone:localStorage.ph});await db.rpc('claim_phone',{p_token:token,p_phone:localStorage.ph})}
- let {data}=await db.rpc('mine',{p_token:token});data=data||[];
- const {data:dn}=await db.rpc('driver_info',{p_token:token}),dnm=Object.fromEntries((dn||[]).map(x=>[x.trip,x.name])),dph=Object.fromEntries((dn||[]).map(x=>[x.trip,x.phone])),dcar=Object.fromEntries((dn||[]).map(x=>[x.trip,x.car||'']));
+ const [mr,{data:dn}]=await Promise.all([db.rpc('mine',{p_token:token}),db.rpc('driver_info',{p_token:token})]);let data=mr.data||[];
+ const dnm=Object.fromEntries((dn||[]).map(x=>[x.trip,x.name])),dph=Object.fromEntries((dn||[]).map(x=>[x.trip,x.phone])),dcar=Object.fromEntries((dn||[]).map(x=>[x.trip,x.car||'']));
  const [{data:wt},{data:sf},{data:an}]=await Promise.all([db.rpc('my_wait',{p_token:token}),localStorage.ph?db.rpc('swaps_for',{p_phone:localStorage.ph}):{data:[]},db.from('announcements').select('msg').gte('created',new Date(Date.now()-3*864e5).toISOString()).order('created',{ascending:false}).limit(2)]),
   tm=iso(new Date(Date.now()+864e5)),mvd=week(0).concat(week(1)).filter(d=>d>iso(new Date())&&!H.some(h=>h.day==d));
  $('inf').innerHTML=(an||[]).map(x=>`<div class="bus">📢 ${esc(x.msg)}</div>`).join('')+H.slice(0,3).map(h=>`<div class="bus">🏖 إجازة ${dayName(h.day)} ${fmt(h.day)}${h.note?' - '+esc(h.note):''}</div>`).join('')+(sf||[]).map(x=>`<div class="card" style="border:2px solid var(--sun)"><b>🔁 ${esc(x.from_name)} هتبدّلك مكانها · ${dayName(x.ride_date)} ${T[x.trip].time}</b>${x.swap_paid?'<br><small>✅ التحويل اتأكد، مستني موافقة صاحب الباص ويظهر اسمك في القايمة</small>':`<small> حوّلي ${x.amount} ج بانستاباي على رقمها، ولما تستلم وصاحب الباص يوافق اسمك هينزل في القايمة</small><button class="row" onclick="navigator.clipboard.writeText('${x.from_phone}');toast('الرقم اتنسخ')"><span>حوّلي على ${x.from_phone}</span><small>نسخ</small></button>`}</div>`).join('');
@@ -280,7 +281,7 @@ async function admin(){
  <div class="card"><b>🚏 المحطات والمواعيد</b><select onchange="edOpen(+this.value)">${opts(T.map(x=>route(x)+' '+x.time+(x.off?' (موقوفة)':'')),ed?.i||0)}</select><div id="ed"></div></div></div>
  <div class="pane" data-k="an" ${tab=='an'?'':'hidden'}><div class="card"><b>📢 إعلان للركاب</b> <small>(بيظهر ٣ أيام)</small><input id="an" placeholder="اكتبي الإعلان"><button class="go" onclick="ann()">انشري</button><button onclick="db.from('announcements').delete().gte('created','2000-01-01').then(()=>toast('اتمسحت'))">امسحي كل الإعلانات</button></div>
  <div class="card"><b>🏖 إجازة</b><div class="chips" id="hc" style="margin-top:6px"></div><input id="hn" placeholder="السبب (اختياري)"><button class="go" onclick="hol()">سجلي الإجازة</button><div id="hl"></div></div></div>
- <div class="pane" data-k="rp" ${tab=='rp'?'':'hidden'}><div class="card"><input id="r1" type="date" value="${week(0)[0]}"><input id="r2" type="date" value="${week(0)[4]}"><button class="go" onclick="rep()">اعرضي التقرير</button><button onclick="exp()">⬇️ تصدير الأسبوع (Excel)</button><pre id="rp" hidden></pre></div></div>`;
+ <div class="pane" data-k="rp" ${tab=='rp'?'':'hidden'}><div class="card"><input id="r1" type="date" value="${week(0)[0]}"><input id="r2" type="date" value="${week(0)[4]}"><button class="go" onclick="rep()">اعرضي التقرير</button><button onclick="exp()">⬇️ تصدير الأسبوع (Excel)</button><button style="color:var(--red)" onclick="wipe()">🗑 امسحي حجوزات الفترة دي نهائيًا</button><div id="rpw" hidden><button style="width:auto;padding:4px 14px" title="اقفلي التقرير" onclick="$('rpw').hidden=true">✕</button><pre id="rp"></pre></div></div></div>`;
  hc();hl();load();clean();edOpen(ed?.i||0);db.channel('b').on('postgres_changes',{event:'*',schema:'public',table:'bookings'},load).subscribe();
 }
 let dsl=0;
@@ -288,10 +289,10 @@ function dsel(i){dsl=i;all('.dtp').forEach(p=>p.hidden=p.dataset.i!=i);all('#dch
 async function saveAll(){
  let bad='';const ups=[];
  T.forEach((x,i)=>{const v={name:$('dn'+i).value.trim(),pin:$('dp'+i).value.trim(),phone:$('dh'+i).value.trim(),car:$('dc'+i).value.trim()};
-  if(!v.pin){if(v.name||v.phone||v.car)bad='اكتبي رقم سري لرحلة '+x.time;return}
-  ups.push(db.from('drivers').upsert({trip:i,...v}))});
+  if(!v.pin){if(v.name||v.phone||v.car)bad='اكتبي رقم سري لرحلة '+x.time;else ups.push({del:i});return}
+  ups.push({trip:i,...v})});
  if(bad)return toast(bad);
- const rs=await Promise.all([...ups,db.from('settings').update({price:+$('pd').value,price_w:+$('pk').value,seats:+$('cs').value,open_dow:+$('od').value,open_time:$('ot').value}).eq('id',1)]);
+ const rs=await Promise.all([...ups.map(u=>'del' in u?db.from('drivers').delete().eq('trip',u.del):db.from('drivers').upsert(u)),db.from('settings').update({price:+$('pd').value,price_w:+$('pk').value,seats:+$('cs').value,open_dow:+$('od').value,open_time:$('ot').value}).eq('id',1)]);
  const e=rs.find(r=>r.error);if(!e)Object.assign(S,{price:+$('pd').value,price_w:+$('pk').value,seats:+$('cs').value});toast(e?'مشكلة: '+e.error.message:'اتحفظ ✅')}
 async function ann(){const m=$('an').value.trim();if(!m)return;const {error}=await db.from('announcements').insert({msg:m});toast(error?'مشكلة: '+error.message:'اتنشر ✅');$('an').value=''}
 let hdSel='';
@@ -301,7 +302,7 @@ async function hl(){const {data}=await db.from('holidays').select('*').gte('day'
 async function rep(){const {data}=await db.from('bookings').select('*').gte('ride_date',$('r1').value).lte('ride_date',$('r2').value).eq('cancelled',false),td=iso(new Date());let tot=0;
  const sm=a=>a.reduce((n,b)=>n+b.seats,0),L=T.map((x,i)=>{const r=(data||[]).filter(b=>b.trip==i&&(b.paid||b.proof)),pd=r.filter(b=>b.paid),mn=pd.reduce((n,b)=>n+amt(b),0);tot+=mn;
   return `${route(x)} ${x.time}: مؤكد ${sm(pd)} · مستني تأكيد ${sm(r)-sm(pd)} · ركب ${sm(r.filter(b=>b.boarded))} · ما ركبش ${sm(pd.filter(b=>!b.boarded&&b.ride_date<td))} · ${mn} ج`});
- $('rp').hidden=false;$('rp').textContent=L.join('\n')+'\nإجمالي الإيراد: '+tot+' ج'}
+ $('rpw').hidden=false;$('rp').textContent=L.join('\n')+'\nإجمالي الإيراد: '+tot+' ج'}
 let ed;
 function edOpen(i){const t=T[i],m=t.m.split(' ');ed={i,wait:t.wait,rows:t.s.map((n,o)=>({n,t:m[o],o}))};edDraw()}
 function edDraw(){$('ed').innerHTML=ed.rows.map((r,k)=>`<div style="display:flex;gap:4px"><input value="${esc(r.n)}" placeholder="اسم المحطة" oninput="ed.rows[${k}].n=this.value"><input value="${esc(r.t)}" placeholder="8:00" inputmode="numeric" style="width:74px;flex:none" oninput="ed.rows[${k}].t=this.value"><button style="width:40px;flex:none;padding:0" title="ضيفي محطة بعدها" onclick="ed.rows.splice(${k+1},0,{n:'',t:'',o:null});edDraw()">＋</button><button style="width:40px;flex:none;padding:0" title="امسحي" onclick="ed.rows.splice(${k},1);edDraw()">🗑</button></div>`).join('')+`<label>وقت الانتظار<input value="${esc(ed.wait)}" oninput="ed.wait=this.value"></label><button class="go" onclick="edSave()">حفظ المحطات</button><button onclick="addTrip()">➕ رحلة جديدة بنفس محطات دي</button><button onclick="offTrip()">${T[ed.i].off?'▶ رجّعي الرحلة':'⏸ وقّفي الرحلة'}</button>`}
@@ -320,6 +321,12 @@ async function edSave(){const rows=ed.rows.map(r=>({n:r.n.trim(),t:r.t.trim().re
  const {error}=await db.rpc('save_trip',{p_trip:ed.i,p_rows:rows,p_wait:ed.wait.trim()});
  if(error)return toast(error.message=='used'?'المحطة اللي مسحتيها عليها حجوزات، انقليهم الأول':'مشكلة: '+error.message);
  S=(await db.from('settings').select('*').single()).data;T=S.trips;toast('اتحفظت ✅');admin()}
+async function wipe(){const a=$('r1').value,b=$('r2').value;if(!a||!b||a>b)return toast('اختاري التاريخين صح');
+ const {count,error:e}=await db.from('bookings').select('*',{count:'exact',head:true}).gte('ride_date',a).lte('ride_date',b);
+ if(e)return toast('مشكلة: '+e.message);if(!count)return toast('مفيش حجوزات في الفترة دي');
+ const v=(await inq(`هيتمسح ${count} حجز من ${fmt(a)} لـ ${fmt(b)} ومش هيرجع. للتأكيد اكتبي: امسح`)||'').trim();if(v!='امسح')return toast('ما اتمسحش حاجة');
+ const {error}=await db.from('bookings').delete().gte('ride_date',a).lte('ride_date',b);if(error)return toast('مشكلة: '+error.message);
+ await db.from('waitlist').delete().gte('ride_date',a).lte('ride_date',b);$('rpw').hidden=true;load();toast('اتمسحت ✅')}
 async function exp(){const {data,error}=await db.from('bookings').select('*').gte('ride_date',$('r1').value).lte('ride_date',$('r2').value).order('ride_date').order('trip').order('stop');
  if(error)return toast('مشكلة: '+error.message);
  const q=v=>'"'+String(v).replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"', yn=v=>v?'أيوه':'';
