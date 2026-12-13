@@ -221,6 +221,8 @@ async function upload(f,ids,wf){
  error?fail(error):(toast('الصورة اتبعتت ✅'),mine());
 }
 let dTrip=0,dStop=0,watch,dTouch=-1;
+async function driverOut(){if(!await okq(watch?'تخرجي؟ مشاركة المكان هتقف':'تخرجي من شاشة السواق؟'))return;
+ if(watch){navigator.geolocation.clearWatch(watch);watch=null}delete localStorage.pin;dTrip=0;dStop=0;dTouch=-1;driver()}
 async function driver(){
  if(!localStorage.pin){app.innerHTML=`<h2>شاشة السواق</h2><input id="pn" inputmode="numeric" placeholder="الرقم السري من صاحب الباص"><button class="go" onclick="localStorage.pin=$('pn').value;driver()">دخول</button>`;return}
  const {data:mt}=await db.rpc('my_trips',{p_pin:localStorage.pin});
@@ -231,7 +233,7 @@ async function driver(){
  const bp=(await db.from('bus_pos').select('*').eq('ride_date',d).eq('trip',dTrip).maybeSingle()).data;
  if(bp&&dTouch!=dTrip){dStop=bp.stop;dTouch=dTrip}
  const tot=data.reduce((a,b)=>a+b.seats,0),brd=data.filter(b=>b.boarded).reduce((a,b)=>a+b.seats,0),wt=data.filter(b=>b.waiting&&!b.boarded),nx=Math.min(dStop+1,t.s.length-1);
- app.innerHTML=`<h2>شاشة السواق</h2><div class="chips">${T.map((x,i)=>mt.includes(i)?`<button class="${i==dTrip?'on':''}" onclick="dTrip=${i};dStop=0;dTouch=-1;driver()">${x.r?'راجع':'رايح'} ${x.time}</button>`:'').join('')}</div>
+ app.innerHTML=`<div class="row"><h2>شاشة السواق</h2><button style="width:auto;padding:4px 14px" onclick="driverOut()">خروج</button></div><div class="chips">${T.map((x,i)=>mt.includes(i)?`<button class="${i==dTrip?'on':''}" onclick="dTrip=${i};dStop=0;dTouch=-1;driver()">${x.r?'راجع':'رايح'} ${x.time}</button>`:'').join('')}</div>
  <div class="card"><div class="row" style="padding:0"><b>${bp?'🟢 الرحلة شغالة':'⚪ الرحلة لسه ما بدأتش'}</b><small>ركب ${brd} من ${tot} كرسي</small></div>${bp?`<small>الباص عند: ${t.s[dStop]}</small>`:''}
  <button class="${watch?'':'go'}" onclick="share()">${watch?'⏸ وقف مشاركة مكاني':'📍 ابدأ الرحلة وشارك مكاني'}</button>
  ${bp&&dStop<t.s.length-1?`<button class="go" onclick="goTo(${nx})">➡ وصلت ${t.s[nx]}</button>`:''}${bp?`<button onclick="endTrip()">🏁 إنهاء الرحلة</button>`:''}
