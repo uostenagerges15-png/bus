@@ -240,7 +240,7 @@ async function driver(){
  <div class="card"><div class="row" style="padding:0"><b>${bp?'🟢 الرحلة شغالة':'⚪ الرحلة لسه ما بدأتش'}</b><small>ركب ${brd} من ${tot} كرسي</small></div>${bp?`<small>الباص عند: ${t.s[dStop]}</small>`:''}
  <button class="${watch?'':'go'}" onclick="share()">${watch?'⏸ وقف مشاركة مكاني':'📍 ابدأ الرحلة وشارك مكاني'}</button>
  ${bp&&dStop<t.s.length-1?`<button class="go" onclick="goTo(${nx})">➡ وصلت ${t.s[nx]}</button>`:''}${bp?`<button onclick="endTrip()">🏁 إنهاء الرحلة</button>`:''}
- <small>خلي الصفحة مفتوحة والشاشة منورة طول الرحلة.</small></div>
+ ${watch?`<small id="gps">${gps}</small>`:''}<small>خلي الصفحة مفتوحة والشاشة منورة طول الرحلة.</small></div>
  ${wt.length?`<div class="bus al">🙋 واقفين دلوقتي: ${wt.map(b=>esc(b.name)+' ('+esc(t.s[b.stop])+')').join('، ')}</div>`:''}
  ${t.s.map((s,i)=>{const p=data.filter(b=>b.stop==i),done=bp&&i<dStop,cur=bp&&i==dStop,tm=t.m.split(' ')[i],sm=p.reduce((a,b)=>a+b.seats,0),bd=p.filter(b=>b.boarded).reduce((a,b)=>a+b.seats,0);
   if(!p.length)return `<div class="row" style="opacity:${done?.4:.75};padding:4px 8px;border-bottom:1px solid var(--line)"><span>${cur?'🚌':done?'✅':'⚪'} ${i+1}. ${s}</span><small>${tm} · ${cur?'الباص هنا':`<a href="#driver" onclick="goTo(${i});return false">وصلت</a>`}</small></div>`;
@@ -253,11 +253,15 @@ async function driver(){
 async function goTo(i){dStop=i;dTouch=dTrip;await send();driver()}
 async function endTrip(){if(!await okq('تنهي الرحلة؟'))return;if(watch){navigator.geolocation.clearWatch(watch);watch=null}await db.rpc('end_trip',{p_pin:localStorage.pin,d:iso(new Date()),t:dTrip});dStop=0;dTouch=-1;driver()}
 async function board(id,on){const {error}=await db.rpc('board',{p_pin:localStorage.pin,p_id:id,p_on:on});error?fail(error):driver()}
-function send(c){return db.rpc('drive',{p_pin:localStorage.pin,d:iso(new Date()),t:dTrip,s:dStop,la:c?c.latitude:null,ln:c?c.longitude:null})}
-function share(){
- if(watch){navigator.geolocation.clearWatch(watch);watch=null;return driver()}
- let last=0;watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last>20000){last=Date.now();send(p.coords)}},()=>toast('اسمح للمتصفح ياخد اللوكيشن'),{enableHighAccuracy:true});
- send();driver();
+let lastPos=null,gps='';
+function gpsShow(m){gps=m;const e=$('gps');if(e)e.textContent=m}
+async function send(c){if(c)lastPos=c;else if(watch)c=lastPos;const r=await db.rpc('drive',{p_pin:localStorage.pin,d:iso(new Date()),t:dTrip,s:dStop,la:c?c.latitude:null,ln:c?c.longitude:null});
+ if(r.error)gpsShow('❌ التحديث ما وصلش: '+r.error.message);else if(c)gpsShow('✅ مكانك وصل الساعة '+new Date().toLocaleTimeString('ar-EG'));return r}
+async function share(){
+ if(watch){navigator.geolocation.clearWatch(watch);watch=null;gps='';return driver()}
+ let last=0;gps='⏳ مستني الموبايل يحدد مكانك…';
+ watch=navigator.geolocation.watchPosition(p=>{if(Date.now()-last>20000){last=Date.now();send(p.coords)}},e=>gpsShow(e.code==1?'❌ الموقع مرفوض. افتحيه من إعدادات الموبايل للمتصفح':'❌ الموبايل مش عارف يحدد مكانك. شغّلي الـ GPS'),{enableHighAccuracy:true});
+ await send();driver();
 }
 async function logout(){
  try{await Promise.race([db.auth.signOut({scope:'local'}),new Promise(r=>setTimeout(r,3000))])}catch(e){}
