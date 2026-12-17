@@ -87,7 +87,8 @@ const fail=e=>toast({full:'الرحلة كومبليت، مفيش كراسي ف�
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t.h);t.h=setTimeout(()=>t.classList.remove('on'),3500)};
 const fmt=d=>d.split('-').reverse().join('/');
 const week=o=>{const d=new Date();d.setDate(d.getDate()-d.getDay()+o*7);return[...Array(5).keys()].map(i=>{const x=new Date(d);x.setDate(d.getDate()+i);return iso(x)})};
-const curW=()=>{const td=iso(new Date());return (new Date().getDay()<5?week(0):week(1)).filter(d=>d>=td)};
+const nextOpen=()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-d.getDay()+(S.open_dow||0));const[a,b]=(S.open_time||'00:00').split(':').map(Number);d.setHours(a,b,0,0);return Date.now()>=d};
+const curW=()=>{const td=iso(new Date());return [...(new Date().getDay()<5?week(0):[]),...(new Date().getDay()>=5||nextOpen()?week(1):[])].filter(d=>d>=td)};
 const wkOf=d=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()-x.getDay());return iso(x)};
 const pDay=()=>S.price??80, pWk=()=>S.price_w??75;
 const payText=()=>`٣ أيام أو أكتر: ${pWk()} ج للرحلة · يوم أو يومين: ${pDay()} ج`;
@@ -142,7 +143,7 @@ async function rider(){
  if(!window.pl)window.pl=setInterval(()=>location.hash=='#rider'&&calm()&&mine(),30000);
 }
 function tg(d){picked.has(d)?picked.delete(d):picked.add(d);rider()}
-function calc(){const n=picked.size;$('pr').innerHTML=n?`<small>الإجمالي</small><br><b>${n*seats*price(n)} ج</b> <small>(${price(n)} ج للرحلة)</small>`:''}
+function calc(){const n=picked.size,p=new Set([...picked].map(wkOf)).size==1?price(n):pDay();$('pr').innerHTML=n?`<small>الإجمالي</small><br><b>${n*seats*p} ج</b> <small>(${p} ج للرحلة)</small>`:''}
 async function doBook(){
  if($('nm')){localStorage.nm=$('nm').value;localStorage.ph=$('ph').value}
  const {error}=await db.rpc('book',{p_token:token,p_name:localStorage.nm,p_phone:localStorage.ph,p_trip:trip,p_stop:+(localStorage.st||0),p_seats:seats,p_dates:[...picked]});
@@ -200,16 +201,17 @@ function routeTab(RC,dnm,dph,dcar){
  const td=iso(new Date());
  const c=RC.find(x=>x.b.id==rtSel)||RC.find(x=>x.b.ride_date==td)||RC[0],{b,t,m,pp,wb}=c,n=pp?b.stop-pp.stop:null,eta=n>0?dif(m[b.stop],m[pp.stop]):0,isT=b.ride_date==td;
  let dr=+(localStorage['dr'+b.trip]??t.s.length-1);dr=Math.max(b.stop+1,Math.min(t.s.length-1,dr));
- const toDrop=pp?Math.max(0,dif(m[dr],m[pp.stop])):0,arr=new Date(Date.now()+toDrop*6e4).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
- const head=pp?(b.boarded?(pp.stop>=dr?'🏠 وصلتي '+t.s[dr]:'هتوصلي '+t.s[dr]+' بعد حوالي '+toDrop+' دقيقة'):n>0?'الباص هيوصلك بعد حوالي '+eta+' دقيقة':n==0?'🚌 الباص عند نقطتك دلوقتي':'الباص عدّى نقطتك'):(isT?'الرحلة لسه ما بدأتش':'ميعاد ركوبك '+m[b.stop]);
+ const DR=t.drops?.length?t.drops:null,dd=DR?Math.min(DR.length-1,+(localStorage['dd'+b.trip]??0)):0,dName=DR?DR[dd].n:t.s[dr],dTime=DR?DR[dd].t:m[dr];
+ const toDrop=pp?Math.max(0,dif(dTime,m[pp.stop])):0,done=!!pp&&(DR?(pp.stop>=t.s.length-1&&toDrop==0):pp.stop>=dr),arr=new Date(Date.now()+toDrop*6e4).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
+ const head=pp?(b.boarded?(done?'🏠 وصلتي '+dName:'هتوصلي '+dName+' بعد حوالي '+toDrop+' دقيقة'):n>0?'الباص هيوصلك بعد حوالي '+eta+' دقيقة':n==0?'🚌 الباص عند نقطتك دلوقتي':'الباص عدّى نقطتك'):(isT?'الرحلة لسه ما بدأتش':'ميعاد ركوبك '+m[b.stop]);
  const hm=pp&&new Date(pp.at).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'});
  const sel=RC.length>1?`<div class="chips" style="flex-wrap:wrap">${RC.map(x=>`<button class="${x.b.id==b.id?'on':''}" onclick="rtSel='${x.b.id}';mine()">${dayName(x.b.ride_date).replace('ال','')} ${ap(x.t)}</button>`).join('')}</div>`:'';
- $('rt').innerHTML=sel+`<div class="hero"><small>${dayName(b.ride_date)} ${fmt(b.ride_date)} · ${t.r?'راجع':'رايح'} ${ap(t)}</small><div class="big">${head}</div><small>${pp?'🚌 الباص عند '+t.s[pp.stop]+(n>0?' · قدامك '+n+' نقطة':'')+' · آخر تحديث '+hm+(b.boarded&&pp.stop<dr?' · الوصول تقريبًا '+arr:''):'📍 نقطتك: '+t.s[b.stop]}</small></div>${wb}`;
+ $('rt').innerHTML=sel+`<div class="hero"><small>${dayName(b.ride_date)} ${fmt(b.ride_date)} · ${t.r?'راجع':'رايح'} ${ap(t)}</small><div class="big">${head}</div><small>${pp?'🚌 الباص عند '+t.s[pp.stop]+(n>0?' · قدامك '+n+' نقطة':'')+' · آخر تحديث '+hm+(b.boarded&&!done?' · الوصول تقريبًا '+arr:''):'📍 نقطتك: '+t.s[b.stop]}</small></div>${wb}`;
  const mp=$('rtm');
  if(pp&&pp.lat){const src='https://maps.google.com/maps?q='+(+pp.lat).toFixed(4)+','+(+pp.lng).toFixed(4)+'&z=16&output=embed';
   if(!mp.firstChild||mp.firstChild.dataset.src!=src){mp.innerHTML=`<iframe data-src="${src}" src="${src}" loading="lazy" style="width:100%;height:250px;border:0;border-radius:18px;margin:6px 0"></iframe>`}}
  else mp.innerHTML=isT?'<div class="card s" style="text-align:center">الخريطة هتظهر أول ما السواق يشغّل اللوكيشن 📍</div>':'';
- $('rt2').innerHTML=`<div class="card"><div class="row" style="padding:0"><span>🏠 نقطة نزولي</span><small>${dif(m[dr],m[b.stop])} دقيقة من نقطتك</small></div><select onchange="localStorage['dr${b.trip}']=this.value;mine()">${t.s.map((s,i)=>i>b.stop?`<option value="${i}" ${i==dr?'selected':''}>${s} · ${m[i]}</option>`:'').join('')}</select></div>
+ $('rt2').innerHTML=`<div class="card"><div class="row" style="padding:0"><span>🏠 نقطة نزولي</span><small>${dif(dTime,m[b.stop])} دقيقة من نقطتك</small></div><select onchange="localStorage['${DR?'dd':'dr'}${b.trip}']=this.value;mine()">${DR?DR.map((s,i)=>`<option value="${i}" ${i==dd?'selected':''}>${esc(s.n)} · ${s.t}</option>`).join(''):t.s.map((s,i)=>i>b.stop?`<option value="${i}" ${i==dr?'selected':''}>${s} · ${m[i]}</option>`:'').join('')}</select></div>
  ${dnm[b.trip]||dcar[b.trip]?`<div class="card"><div class="row" style="padding:0"><span>🧑‍✈️ <b>${esc(dnm[b.trip]||'السواق')}</b>${dcar[b.trip]?' · 🚐 '+esc(dcar[b.trip]):''}</span>${dph[b.trip]?`<a href="tel:${dph[b.trip]}" style="font-weight:800;color:var(--tl)">📞 كلّميه</a>`:''}</div></div>`:''}
  <div class="card"><h3 style="margin-top:0">محطات الرحلة</h3>${t.s.map((s,i)=>{const past=pp&&i<pp.stop,at=pp&&i==pp.stop,me=i==b.stop;return `<div class="st ${past?'past':''} ${at?'now':''} ${me?'me':''}"><i></i><span>${at?'🚌 ':''}${s}${me?' (نقطتك)':''}${i==dr?' 🏠':''}</span><small>${m[i]}</small></div>`}).join('')}</div>`}
 async function rec(){const p=$('rph').value.trim();const {data,error}=await db.rpc('claim_phone',{p_token:token,p_phone:p});if(error)return toast('راجعي الرقم');localStorage.ph=p;toast(data?'رجعنالك '+data+' حجز ✅':'مفيش حجوزات جاية على الرقم ده');mine()}
@@ -315,8 +317,8 @@ async function rep(){const {data}=await db.from('bookings').select('*').gte('rid
   return `${route(x)} ${ap(x)}: مؤكد ${sm(pd)} · مستني تأكيد ${sm(r)-sm(pd)} · ركب ${sm(r.filter(b=>b.boarded))} · ما ركبش ${sm(pd.filter(b=>!b.boarded&&b.ride_date<td))} · ${mn} ج`});
  $('rpw').hidden=false;$('rp').textContent=L.filter((_,i)=>!T[i].del||(data||[]).some(b=>b.trip==i)).join('\n')+'\nإجمالي الإيراد: '+tot+' ج'}
 let ed;
-function edOpen(i){const t=T[i],m=t.m.split(' ');ed={i,pm:tmin(t)>=720,seats:cap(i),wait:t.wait,rows:t.s.map((n,o)=>({n,t:m[o],o}))};edDraw()}
-function edDraw(){$('ed').innerHTML=ed.rows.map((r,k)=>`<div style="display:flex;gap:4px"><input value="${esc(r.n)}" placeholder="اسم المحطة" oninput="ed.rows[${k}].n=this.value"><input value="${esc(r.t)}" placeholder="8:00" inputmode="numeric" style="width:74px;flex:none" oninput="ed.rows[${k}].t=this.value"><button style="width:40px;flex:none;padding:0" title="ضيفي محطة بعدها" onclick="ed.rows.splice(${k+1},0,{n:'',t:'',o:null});edDraw()">＋</button><button style="width:40px;flex:none;padding:0" title="امسحي" onclick="ed.rows.splice(${k},1);edDraw()">🗑</button></div>`).join('')+`<label>ميعاد القيام<select onchange="ed.pm=this.value=='1'"><option value="0">صباحًا</option><option value="1" ${ed.pm?'selected':''}>مساءً</option></select></label><label>عدد كراسي الرحلة دي<input type="number" min="1" max="60" value="${ed.seats}" oninput="ed.seats=this.value"></label><label>وقت الانتظار<input value="${esc(ed.wait)}" oninput="ed.wait=this.value"></label><button class="go" onclick="edSave()">حفظ المحطات</button><button onclick="addTrip()">➕ رحلة جديدة بنفس محطات دي</button><button onclick="offTrip()">${T[ed.i].off?'▶ رجّعي الرحلة':'⏸ وقّفي الرحلة'}</button><button style="color:var(--red)" onclick="delTrip()">🗑 امسحي الرحلة</button>`}
+function edOpen(i){const t=T[i],m=t.m.split(' ');ed={i,drops:(t.drops||[]).map(d=>d.n+' - '+d.t).join('\n'),pm:tmin(t)>=720,seats:cap(i),wait:t.wait,rows:t.s.map((n,o)=>({n,t:m[o],o}))};edDraw()}
+function edDraw(){$('ed').innerHTML=ed.rows.map((r,k)=>`<div style="display:flex;gap:4px"><input value="${esc(r.n)}" placeholder="اسم المحطة" oninput="ed.rows[${k}].n=this.value"><input value="${esc(r.t)}" placeholder="8:00" inputmode="numeric" style="width:74px;flex:none" oninput="ed.rows[${k}].t=this.value"><button style="width:40px;flex:none;padding:0" title="ضيفي محطة بعدها" onclick="ed.rows.splice(${k+1},0,{n:'',t:'',o:null});edDraw()">＋</button><button style="width:40px;flex:none;padding:0" title="امسحي" onclick="ed.rows.splice(${k},1);edDraw()">🗑</button></div>`).join('')+`<label>ميعاد القيام<select onchange="ed.pm=this.value=='1'"><option value="0">صباحًا</option><option value="1" ${ed.pm?'selected':''}>مساءً</option></select></label><label>عدد كراسي الرحلة دي<input type="number" min="1" max="60" value="${ed.seats}" oninput="ed.seats=this.value"></label><label>نقاط النزول (سطر لكل نقطة، زي: المسجد الكويتي - 9:40). سيبيها فاضية لو النزول على نفس المحطات<textarea rows="3" oninput="ed.drops=this.value">${esc(ed.drops)}</textarea></label><label>وقت الانتظار<input value="${esc(ed.wait)}" oninput="ed.wait=this.value"></label><button class="go" onclick="edSave()">حفظ المحطات</button><button onclick="addTrip()">➕ رحلة جديدة بنفس محطات دي</button><button onclick="offTrip()">${T[ed.i].off?'▶ رجّعي الرحلة':'⏸ وقّفي الرحلة'}</button><button style="color:var(--red)" onclick="delTrip()">🗑 امسحي الرحلة</button>`}
 async function delTrip(){if(T.filter(x=>!x.del).length<2)return toast('لازم تفضل رحلة واحدة على الأقل');
  if(!await okq('تمسحي رحلة '+route(T[ed.i])+' '+ap(T[ed.i])+'؟ مش هترجع من الشاشة'))return;
  const {error}=await db.rpc('delete_trip',{p_trip:ed.i});
@@ -326,7 +328,7 @@ function askTime(){return new Promise(r=>{const m=document.createElement('div');
 async function addTrip(){const a=await askTime();if(!a)return;const v=a.v.trim().replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632);
  if(!/^(0?[1-9]|1[0-2]):[0-5]\d$/.test(v))return toast('اكتبي الميعاد من 1 لـ 12، زي 6:30');
  const src=T[ed.i],m=src.m.split(' '),[hh,mm]=v.split(':').map(Number),dep=(hh%12)*60+mm,f=n=>{n%=720;return (Math.floor(n/60)||12)+':'+String(n%60).padStart(2,'0')};
- const t={seats:cap(ed.i),r:src.r,pm:a.pm,time:f(dep),wait:src.wait,s:src.s,m:m.map(x=>f(dep+dif(x,m[0]))).join(' ')};
+ const t={drops:src.drops||[],seats:cap(ed.i),r:src.r,pm:a.pm,time:f(dep),wait:src.wait,s:src.s,m:m.map(x=>f(dep+dif(x,m[0]))).join(' ')};
  const {error}=await db.rpc('add_trip',{p_trip:t});if(error)return toast('مشكلة: '+error.message);
  ed={i:T.length};reload('اتضافت ✅ ضيفي لها سواق ورقم سري')}
 async function offTrip(){const off=!T[ed.i].off;if(!await okq(off?'توقّفي الرحلة دي؟':'ترجّعي الرحلة دي؟'))return;
@@ -336,6 +338,9 @@ async function edSave(){const rows=ed.rows.map(r=>({n:r.n.trim(),t:r.t.trim().re
  if(rows.length<2||rows.some(r=>!r.n||!/^(0?[1-9]|1[0-2]):[0-5]\d$/.test(r.t)))return toast('اكتبي اسم وميعاد (زي 8:05) لكل محطة');
  if(!(+ed.seats>=1&&+ed.seats<=60))return toast('عدد الكراسي من ١ لـ ٦٠');
  let {error}=await db.rpc('save_trip',{p_trip:ed.i,p_rows:rows,p_wait:ed.wait.trim()});
+ const dl=ed.drops.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>x.match(/^(.+?)\s*[-–]\s*(\d{1,2}):(\d{2})$/)),bad=dl.findIndex(x=>!x||+x[2]<1||+x[2]>12||+x[3]>59);
+ if(bad>=0)return toast('نقطة النزول رقم '+(bad+1)+' لازم تبقى: الاسم - الميعاد (زي 9:40)');
+ if(!error)({error}=await db.rpc('set_trip_drops',{p_trip:ed.i,p_drops:dl.map(x=>({n:x[1].trim(),t:(+x[2])+':'+x[3]}))}));
  if(!error)({error}=await db.rpc('set_trip_opts',{p_trip:ed.i,p_seats:+ed.seats,p_pm:ed.pm}));
  if(error)return toast(error.message=='used'?'المحطة اللي مسحتيها عليها حجوزات، انقليهم الأول':'مشكلة: '+error.message);
  S=(await db.from('settings').select('*').single()).data;T=S.trips;toast('اتحفظت ✅');admin()}
